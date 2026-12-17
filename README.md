@@ -6,6 +6,14 @@
 
 ---
 
+## Live Deployment (Vercel)
+
+- **Live Web App (Frontend + Backend)**: https://smart-study-ai-coral.vercel.app
+- **Backend API Health Check**: https://smart-study-ai-coral.vercel.app/health
+- **Deployment Architecture**: Unified full-stack deployment on **Vercel Services** (`apps/web` Next.js 15 frontend at `/` + `apps/backend` FastAPI Python backend at `/api/v1/*` and `/health`) backed by **Neon Postgres** (`pgvector`).
+
+---
+
 ## Platform Capabilities (Phases 1–7 Complete)
 
 - **Phase 1 — Foundation, Auth & Punjab Academics**: FastAPI REST API (`/api/v1/`), SQLAlchemy 2, Alembic migrations, PostgreSQL 16 + `pgvector`, Redis integration, Argon2id password hashing, short-lived JWTs with refresh-token rotation & reuse revocation, strict RBAC (`student` / `admin`), all 9 Punjab BISE boards (`BISE Lahore`, `BISE Gujranwala`, `BISE Rawalpindi`, `BISE Faisalabad`, `BISE Multan`, `BISE Sargodha`, `BISE Bahawalpur`, `BISE Dera Ghazi Khan`, `BISE Sahiwal`), distinct Class 8 middle-school vs. Class 9/10 SSC subjects, 8-step student onboarding, and Web + Mobile portals.
@@ -24,7 +32,7 @@
 smartstudy-ai/
 ├── .github/workflows/       # ci.yml (PR/push gate) & deploy.yml (gated production pipeline)
 ├── apps/
-│   ├── backend/             # FastAPI + SQLAlchemy 2 + 7 Alembic migrations (58 tables) + Pytest
+│   ├── backend/             # FastAPI + SQLAlchemy 2 + 8 Alembic migrations + Pytest
 │   ├── web/                 # Next.js 15 App Router + Tailwind + shadcn/ui + Vitest (58 routes)
 │   └── mobile/              # React Native + Expo Router + SecureStore + EAS Android config + Jest
 ├── packages/
@@ -34,6 +42,8 @@ smartstudy-ai/
 │   ├── docker-compose.prod.yml  # Hardened production stack (internal-only DB/Redis)
 │   └── scripts/                 # backup_postgres.sh, restore_postgres.sh, verify_db_lifecycle.py
 ├── docs/                    # Complete 12-file technical & user documentation suite
+├── vercel.json              # Vercel Services config (Next.js frontend + FastAPI backend)
+├── .vercelignore            # Excludes local virtualenvs, secrets, and mobile app from Vercel builds
 ├── .env.example             # Development environment template
 ├── .env.test.example        # Testing environment template
 ├── .env.production.example  # Production environment template
@@ -56,6 +66,13 @@ docker compose -f infrastructure/docker-compose.yml up --build
 - **Mobile**: `cd apps/mobile && npm install --legacy-peer-deps && npx expo start`
 
 *(On Windows PowerShell use `.\.venv\Scripts\*.exe`, `npm.cmd`, and `npx.cmd`.)*
+
+### 3. Deploy Full-Stack (Frontend + Backend) on Vercel
+```bash
+vercel link
+vercel install neon            # Provision PostgreSQL + pgvector
+vercel deploy --prod           # Deploys Next.js + FastAPI via vercel.json Services
+```
 
 ---
 
