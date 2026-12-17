@@ -1,7 +1,8 @@
 from functools import lru_cache
+import os
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -131,9 +132,24 @@ class Settings(BaseSettings):
     def max_cover_image_bytes(self) -> int:
         return self.MAX_COVER_IMAGE_SIZE_MB * 1024 * 1024
 
+    @model_validator(mode="after")
+    def _apply_serverless_defaults(self) -> "Settings":
+        # Vercel Functions have a read-only deployment directory; use /tmp for local fallback storage.
+        if os.getenv("VERCEL") and self.STORAGE_PROVIDER == "local" and self.LOCAL_STORAGE_PATH == "./storage":
+            self.LOCAL_STORAGE_PATH = "/tmp/smartstudy_storage"
+        return self
+
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        origins = [origin.strip().rstrip("/") for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+        for env_key in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+            host = (os.getenv(env_key) or "").strip()
+            if host:
+                origin = host if host.startswith(("http://", "https://")) else f"https://{host}"
+                origin = origin.rstrip("/")
+                if origin not in origins:
+                    origins.append(origin)
+        return origins
 
     @property
     def is_development(self) -> bool:

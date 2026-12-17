@@ -127,8 +127,13 @@ async def security_and_observability_middleware(request: Request, call_next):
                 or runtime_settings.REFRESH_COOKIE_NAME in request.cookies
             )
             if origin and has_auth_cookie and not has_bearer:
+                normalized_origin = origin.rstrip("/")
                 allowed_origins = set(runtime_settings.cors_origins_list)
-                if origin not in allowed_origins:
+                req_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+                req_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+                if req_host:
+                    allowed_origins.add(f"{req_proto}://{req_host}")
+                if normalized_origin not in allowed_origins:
                     logger.warning(
                         "Blocked cross-origin cookie request",
                         extra={
