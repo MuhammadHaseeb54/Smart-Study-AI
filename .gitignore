@@ -23,8 +23,8 @@ apps/mobile/.env
 *.db
 *.sqlite
 *.sqlite3
-apps/backend/storage/
-storage/
+/apps/backend/storage/
+/storage/
 
 # Next.js
 apps/web/.next/
