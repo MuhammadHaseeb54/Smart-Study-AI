@@ -79,12 +79,13 @@ jobs:
       - name: Run full Pytest suite (Phases 1–7 unit, integration & security)
         env:
           APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://smartstudy_test:smartstudy_test_pw@localhost:5432/smartstudy_test
           REDIS_URL: redis://localhost:6379/1
           SECRET_KEY: ci-test-secret-key-with-at-least-32-characters
           EMBEDDING_PROVIDER: local_lexical
           LLM_PROVIDER: grounded_local
         run: |
-          pytest -v
+          python -m pytest -v
 
   web-ci:
     name: Web Typecheck, Unit Tests & Production Build

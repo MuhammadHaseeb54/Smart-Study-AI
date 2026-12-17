@@ -511,7 +511,8 @@ def build_general_tutor_answer(
         return (
             f"### {title}\n\n"
             f"{extract}\n\n"
-            "*(Answered by Zuno AI General Knowledge — ask for an example, key points, or a quick quiz!)*"
+            "*(Note: I could not find enough relevant information in the available approved textbooks, "
+            "so this explanation is provided from Zuno AI general knowledge — ask for an example, key points, or a quick quiz!)*"
         )
 
     # 5. Friendly, natural conversational AI chatbot response in the EXACT selected language
@@ -522,7 +523,7 @@ def build_general_tutor_answer(
         lang,
         en=(
             f"### Zuno AI — Let's explore \"{topic_label}\"\n\n"
-            f"Great question! I didn't find an exact paragraph for **{topic_label}** in your indexed **{scope_en}** textbook yet, "
+            f"Great question! I could not find enough relevant information for **{topic_label}** in your indexed **{scope_en}** textbook yet, "
             "but I can help you right away like your personal study chatbot:\n\n"
             "1. **Ask with a specific keyword:** e.g. *\"Explain photosynthesis\"*, *\"What is gravity?\"*, *\"Tell me about the Solar System\"*, or *\"Explain Battle of Badr\"*.\n"
             "2. **Math or Physics Problem:** Send the exact equation or numbers (like `x^2 - 5x + 6 = 0` or `m = 5 kg, a = 2 m/s^2`) and I'll solve every step.\n"

@@ -49,32 +49,50 @@ jobs:
             .
 
       - name: Run safe database migrations (when PROD_DATABASE_URL is configured)
-        if: ${{ secrets.PROD_DATABASE_URL != '' }}
         working-directory: apps/backend
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
           APP_ENV: production
           SECRET_KEY: ${{ secrets.PROD_SECRET_KEY }}
         run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "PROD_DATABASE_URL not configured; skipping migrations."
+            exit 0
+          fi
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           alembic upgrade head
 
       - name: Trigger Backend deployment hook (when configured)
-        if: ${{ secrets.BACKEND_DEPLOY_WEBHOOK_URL != '' }}
+        env:
+          BACKEND_DEPLOY_WEBHOOK_URL: ${{ secrets.BACKEND_DEPLOY_WEBHOOK_URL }}
         run: |
-          curl -fsS -X POST "${{ secrets.BACKEND_DEPLOY_WEBHOOK_URL }}"
+          if [ -z "$BACKEND_DEPLOY_WEBHOOK_URL" ]; then
+            echo "BACKEND_DEPLOY_WEBHOOK_URL not configured; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "$BACKEND_DEPLOY_WEBHOOK_URL"
 
       - name: Trigger Web deployment hook (when configured)
-        if: ${{ secrets.WEB_DEPLOY_WEBHOOK_URL != '' }}
+        env:
+          WEB_DEPLOY_WEBHOOK_URL: ${{ secrets.WEB_DEPLOY_WEBHOOK_URL }}
         run: |
-          curl -fsS -X POST "${{ secrets.WEB_DEPLOY_WEBHOOK_URL }}"
+          if [ -z "$WEB_DEPLOY_WEBHOOK_URL" ]; then
+            echo "WEB_DEPLOY_WEBHOOK_URL not configured; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "$WEB_DEPLOY_WEBHOOK_URL"
 
       - name: Post-deployment API health verification
-        if: ${{ secrets.PROD_API_HEALTH_URL != '' }}
+        env:
+          PROD_API_HEALTH_URL: ${{ secrets.PROD_API_HEALTH_URL }}
         run: |
+          if [ -z "$PROD_API_HEALTH_URL" ]; then
+            echo "PROD_API_HEALTH_URL not configured; skipping health check."
+            exit 0
+          fi
           for i in 1 2 3 4 5 6; do
-            if curl -fsS "${{ secrets.PROD_API_HEALTH_URL }}" | grep -q '"status":"ok"'; then
+            if curl -fsS "$PROD_API_HEALTH_URL" | grep -q '"status":"ok"'; then
               echo "Production /health check passed."
               exit 0
             fi
