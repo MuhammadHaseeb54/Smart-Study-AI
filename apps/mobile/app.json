@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "SmartStudy AI",
+    "slug": "smartstudy-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "smartstudy",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "pk.smartstudy.ai"
+    },
+    "android": {
+      "package": "pk.smartstudy.ai",
+      "versionCode": 1,
+      "edgeToEdgeEnabled": true,
+      "permissions": [],
+      "adaptiveIcon": {
+        "backgroundColor": "#2547C7"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}

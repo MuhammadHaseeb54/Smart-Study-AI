@@ -1,0 +1,1 @@
+"""SmartStudy AI Backend Application."""

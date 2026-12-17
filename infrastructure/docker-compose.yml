@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: smartstudy_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smartstudy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartstudy_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-smartstudy_ai}
+    ports:
+      - "5432:5432"
+    volumes:
+      - smartstudy_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smartstudy} -d ${POSTGRES_DB:-smartstudy_ai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: smartstudy_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - smartstudy_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ../apps/backend
+      dockerfile: Dockerfile
+    container_name: smartstudy_backend
+    restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-smartstudy}:${POSTGRES_PASSWORD:-smartstudy_dev_password}@postgres:5432/${POSTGRES_DB:-smartstudy_ai}
+      REDIS_URL: redis://redis:6379/0
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-change-this-to-a-long-random-secret-key-at-least-32-chars}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081,http://localhost:19006}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@smartstudy.pk}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMeAdmin123!}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      LOCAL_STORAGE_PATH: /app/storage
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-50}
+      LLM_PROVIDER: ${LLM_PROVIDER:-grounded_local}
+      LLM_MODEL: ${LLM_MODEL:-grounded-rag-local-v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-intfloat/multilingual-e5-small}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-384}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-eng+urd}
+    ports:
+      - "8000:8000"
+    volumes:
+      - smartstudy_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head &&
+      python -m app.utils.seed &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+volumes:
+  smartstudy_pgdata:
+  smartstudy_redisdata:
+  smartstudy_storage:

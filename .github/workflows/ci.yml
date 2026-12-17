@@ -1,0 +1,156 @@
+name: SmartStudy AI CI
+
+on:
+  pull_request:
+    branches: ["main", "develop"]
+  push:
+    branches: ["main"]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Backend Lint, Migrations & Tests (PostgreSQL + Redis)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: smartstudy_test
+          POSTGRES_PASSWORD: smartstudy_test_pw
+          POSTGRES_DB: smartstudy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U smartstudy_test -d smartstudy_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    defaults:
+      run:
+        working-directory: apps/backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: apps/backend/requirements.txt
+
+      - name: Install backend dependencies & linter
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+
+      - name: Check Python syntax & lint critical errors
+        run: |
+          ruff check app tests --select E9,F63,F7,F82
+
+      - name: Verify PostgreSQL Alembic migrations & idempotent seeding
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgresql+psycopg://smartstudy_test:smartstudy_test_pw@localhost:5432/smartstudy_test
+          REDIS_URL: redis://localhost:6379/1
+          SECRET_KEY: ci-test-secret-key-with-at-least-32-characters
+          EMBEDDING_PROVIDER: local_lexical
+          LLM_PROVIDER: grounded_local
+        run: |
+          alembic upgrade head
+          alembic current
+          python -m app.utils.seed
+
+      - name: Run full Pytest suite (Phases 1–7 unit, integration & security)
+        env:
+          APP_ENV: test
+          REDIS_URL: redis://localhost:6379/1
+          SECRET_KEY: ci-test-secret-key-with-at-least-32-characters
+          EMBEDDING_PROVIDER: local_lexical
+          LLM_PROVIDER: grounded_local
+        run: |
+          pytest -v
+
+  web-ci:
+    name: Web Typecheck, Unit Tests & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install Web dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Vitest suite
+        run: npm test
+
+      - name: Build production Next.js bundle
+        env:
+          NEXT_PUBLIC_API_URL: https://api.smartstudy.example.com/api/v1
+        run: npm run build
+
+  mobile-ci:
+    name: Mobile Typecheck, Jest Tests & Expo Config Validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Install Mobile dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Validate Expo app config
+        run: npx expo config --type public --json > /dev/null
+
+      - name: Generate Expo Router typed routes & verify Android Hermes export
+        env:
+          EXPO_PUBLIC_API_URL: https://api.smartstudy.example.com/api/v1
+        run: |
+          npx expo export --platform android --output-dir .expo-ci-dist
+          rm -rf .expo-ci-dist
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run Jest test suite
+        run: npm test -- --watchAll=false

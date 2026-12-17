@@ -1,0 +1,85 @@
+name: SmartStudy AI Production Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        default: "production"
+        type: choice
+        options:
+          - staging
+          - production
+  push:
+    tags:
+      - "v*.*.*"
+
+jobs:
+  verify-before-deploy:
+    name: Mandatory Pre-Deploy Quality Gate
+    uses: ./.github/workflows/ci.yml
+
+  build-and-deploy:
+    name: Build Artifacts, Migrate & Deploy
+    needs: verify-before-deploy
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'production' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate deployment prerequisites
+        run: |
+          if [ -z "${{ secrets.PROD_API_HEALTH_URL }}" ]; then
+            echo "Notice: PROD_API_HEALTH_URL secret is not configured yet. Building container artifacts only (dry-run mode)."
+          fi
+
+      - name: Build production Backend Docker image
+        run: |
+          docker build -t smartstudy-backend:${{ github.sha }} ./apps/backend
+
+      - name: Build production Web Docker image
+        run: |
+          docker build \
+            -f apps/web/Dockerfile \
+            --build-arg NEXT_PUBLIC_API_URL="${{ vars.NEXT_PUBLIC_API_URL || 'https://api.smartstudy.example.com/api/v1' }}" \
+            -t smartstudy-web:${{ github.sha }} \
+            .
+
+      - name: Run safe database migrations (when PROD_DATABASE_URL is configured)
+        if: ${{ secrets.PROD_DATABASE_URL != '' }}
+        working-directory: apps/backend
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          APP_ENV: production
+          SECRET_KEY: ${{ secrets.PROD_SECRET_KEY }}
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          alembic upgrade head
+
+      - name: Trigger Backend deployment hook (when configured)
+        if: ${{ secrets.BACKEND_DEPLOY_WEBHOOK_URL != '' }}
+        run: |
+          curl -fsS -X POST "${{ secrets.BACKEND_DEPLOY_WEBHOOK_URL }}"
+
+      - name: Trigger Web deployment hook (when configured)
+        if: ${{ secrets.WEB_DEPLOY_WEBHOOK_URL != '' }}
+        run: |
+          curl -fsS -X POST "${{ secrets.WEB_DEPLOY_WEBHOOK_URL }}"
+
+      - name: Post-deployment API health verification
+        if: ${{ secrets.PROD_API_HEALTH_URL != '' }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "${{ secrets.PROD_API_HEALTH_URL }}" | grep -q '"status":"ok"'; then
+              echo "Production /health check passed."
+              exit 0
+            fi
+            echo "Waiting for service health ($i/6)..."
+            sleep 10
+          done
+          echo "ERROR: Production /health check did not return status=ok."
+          exit 1
