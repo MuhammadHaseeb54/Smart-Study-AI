@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str | None = None
     SMTP_FROM_EMAIL: str = "no-reply@smartstudy.pk"
 
-    # Phase 2: S3-compatible / Local File Storage Configuration
-    STORAGE_PROVIDER: Literal["local", "s3"] = "local"
+    # Phase 2: S3-compatible / Vercel Blob / Local File Storage Configuration
+    STORAGE_PROVIDER: Literal["local", "s3", "vercel_blob"] = "local"
     LOCAL_STORAGE_PATH: str = "./storage"
     MAX_UPLOAD_SIZE_MB: int = 50
     MAX_COVER_IMAGE_SIZE_MB: int = 5
@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     S3_ENDPOINT_URL: str | None = None
     S3_ACCESS_KEY_ID: str | None = None
     S3_SECRET_ACCESS_KEY: str | None = None
+    BLOB_READ_WRITE_TOKEN: str | None = None
+    BLOB_PUBLIC_BASE_URL: str | None = None
 
     # Phase 4: AI Tutor, RAG, Embeddings, LLM Provider & OCR Configuration
     LLM_PROVIDER: Literal[
@@ -188,6 +190,8 @@ class Settings(BaseSettings):
             self.S3_BUCKET_NAME and self.S3_ACCESS_KEY_ID and self.S3_SECRET_ACCESS_KEY
         ):
             errors.append("S3_BUCKET_NAME, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required when STORAGE_PROVIDER=s3.")
+        if self.STORAGE_PROVIDER == "vercel_blob" and not self.BLOB_READ_WRITE_TOKEN:
+            errors.append("BLOB_READ_WRITE_TOKEN is required when STORAGE_PROVIDER=vercel_blob.")
         if self.LLM_PROVIDER in {"gemini", "openai_compatible", "anthropic"} and not self.LLM_API_KEY:
             errors.append(f"LLM_API_KEY is required when LLM_PROVIDER={self.LLM_PROVIDER}.")
         return errors

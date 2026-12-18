@@ -2012,6 +2012,11 @@ class ContentService:
 
         key = f"covers/scheme_{scheme.id}.jpg"
         mime = "image/jpeg"
+        signed_url = self.storage.generate_signed_url(
+            key, expires_in=self.settings.SIGNED_URL_EXPIRE_SECONDS, inline=True
+        )
+        if signed_url:
+            return None, 0, mime, signed_url
         try:
             stream, size = self.storage.open_stream(key)
         except StorageObjectNotFoundError as exc:

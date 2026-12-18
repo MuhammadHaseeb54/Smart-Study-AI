@@ -694,9 +694,11 @@ def get_pairing_scheme_cover(
     scheme_id: uuid.UUID,
     db: Session = Depends(get_db),
 ) -> Response:
-    from fastapi.responses import StreamingResponse
+    from fastapi.responses import RedirectResponse, StreamingResponse
 
-    stream, size, mime, _ = ContentService(db).open_pairing_scheme_cover(None, scheme_id)
+    stream, size, mime, signed_url = ContentService(db).open_pairing_scheme_cover(None, scheme_id)
+    if signed_url:
+        return RedirectResponse(url=signed_url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
     assert stream is not None
     return StreamingResponse(
         stream,

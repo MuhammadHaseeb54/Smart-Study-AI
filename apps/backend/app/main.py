@@ -246,7 +246,9 @@ def health_check(db: Session = Depends(get_db)) -> dict[str, Any]:
         db_status = "error"
 
     redis_info = check_redis_health()
-    storage_status = "configured" if runtime_settings.STORAGE_PROVIDER in {"local", "s3"} else "error"
+    storage_status = (
+        "configured" if runtime_settings.STORAGE_PROVIDER in {"local", "s3", "vercel_blob"} else "error"
+    )
     overall = "ok" if db_status == "connected" else "degraded"
     return {
         "status": overall,
